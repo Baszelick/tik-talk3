@@ -1,0 +1,68 @@
+import { inject, Injectable, signal } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { map, tap } from 'rxjs';
+import {Pageable} from '@tt/shared';
+import { Profile } from '../../profile/interfaces/profile.interface';
+import { GlobalStoreService } from '../../global-store/global-store.service';
+
+
+
+@Injectable({
+  providedIn: 'root',
+})
+class ProfileService {
+  http = inject(HttpClient);
+  baseApiUrl = '/yt-course/';
+  #globalStoreService = inject(GlobalStoreService);
+
+  me = signal<Profile | null>(null);
+
+  getTestAccounts() {
+    return this.http.get<Profile[]>(`${this.baseApiUrl}account/test_accounts`);
+  }
+
+  getMe() {
+    return this.http
+      .get<Profile>(`${this.baseApiUrl}account/me`)
+      .pipe(tap((res) => {
+        this.me.set(res)
+        this.#globalStoreService.me.set(res)
+      }));
+  }
+
+  getAccount(id: string) {
+    return this.http.get<Profile>(`${this.baseApiUrl}account/${id}`);
+  }
+
+  getSubscribersShortList(subsAmount = 3) {
+    return this.http
+      .get<Pageable<Profile>>(`${this.baseApiUrl}account/subscribers/`)
+      .pipe(map((res) => res.items.slice(0, subsAmount)));
+  }
+
+  getAllSubscribers() {
+    return this.http
+      .get<Pageable<Profile>>(`${this.baseApiUrl}account/subscribers/`)
+      .pipe(map((res) => res.items));
+  }
+
+  patchProfile(profile: Partial<Profile>) {
+    return this.http.patch<Profile>(`${this.baseApiUrl}account/me`, profile);
+  }
+
+  uploadAvatar(file: File) {
+    const fd = new FormData();
+    fd.append('image', file);
+    return this.http.post<Profile>(
+      `${this.baseApiUrl}account/upload_image`,
+      fd
+    );
+  }
+
+  filterProfiles(params: Record<string, any>) {
+    return this.http
+      .get<Pageable<Profile>>(`${this.baseApiUrl}account/accounts`, { params })
+  }
+}
+
+export default ProfileService;
